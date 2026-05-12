@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>小菜摊进销存</title>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --danger: #dc2626;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --text-secondary: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 70px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .header {
+      background: var(--primary);
+      color: white;
+      padding: 14px 16px;
+      font-size: 18px;
+      font-weight: 600;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .page { display: none; padding: 12px; }
+    .page.active { display: block; }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card.danger-card {
+      background: #fef2f2;
+      border: 2px solid #ef4444;
+    }
+    .card h3 { font-size: 16px; margin-bottom: 12px; color: var(--primary); }
+    .card.danger-card h3 { color: #b91c1c; }
+
+    input, select, button {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      background: white;
+      -webkit-appearance: none;
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:active { opacity: 0.8; }
+    button.danger { background: var(--danger); }
+    button.small {
+      width: auto;
+      display: inline-block;
+      padding: 8px 12px;
+      font-size: 14px;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      display: flex;
+      border-top: 1px solid var(--border);
+      z-index: 20;
+    }
+    .nav button {
+      flex: 1;
+      padding: 10px 4px;
+      font-size: 12px;
+      border: none;
+      background: white;
+      color: var(--text-secondary);
+      border-radius: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .nav button .icon { font-size: 20px; }
+    .nav button.active {
+      color: var(--primary);
+      border-top: 3px solid var(--primary);
+      font-weight: 600;
+      background: #f0f4ff;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .list-item:last-child { border: none; }
+
+    .alert-box {
+      background: #fee2e2;
+      border: 2px solid #ef4444;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      margin: 10px 0;
+    }
+    .alert-box .big-num {
+      font-size: 32px;
+      font-weight: 800;
+      color: #b91c1c;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: center;
+    }
+    th { background: #f1f5f9; font-weight: 600; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-item {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .stat-item .num { font-size: 24px; font-weight: 700; color: var(--primary); }
+    .stat-item .label { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+    .order-total { font-size: 18px; font-weight: 700; color: var(--primary); padding: 10px 0; text-align: right; }
+
+    .inline-row { display: flex; gap: 8px; align-items: center; }
+    .inline-row select, .inline-row input { flex: 1; margin-bottom: 0; }
+    .inline-row button { width: auto; margin-bottom: 0; }
+
+    .guide-box {
+      background: #e0f2fe;
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .guide-box strong { color: #0c4a6e; }
+    .guide-box button { margin-top: 8px; background: #0284c7; }
+  </style>
+</head>
+<body>
+<div class="header">🧾 小菜摊进销存</div>
+
+<div id="loginOverlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:99;display:flex;align-items:center;justify-content:center;">
+  <div style="background:white;padding:24px;border-radius:16px;width:90%;max-width:340px;text-align:center;">
+    <h2 style="margin-bottom:16px;">🔐 请输入密码</h2>
+    <input type="password" id="loginPassword" placeholder="密码">
+    <button onclick="checkLogin()">进入系统</button>
+    <p style="font-size:12px;color:#888;margin-top:8px;">默认密码: 123456</p>
+  </div>
+</div>
+
+<div id="page-dashboard" class="page active"></div>
+<div id="page-purchase" class="page"></div>
+<div id="page-sale" class="page"></div>
+<div id="page-basket" class="page"></div>
+<div id="page-profile" class="page"></div>
+
+<div class="nav" id="bottomNav" style="display:none;">
+  <button onclick="showPage('dashboard')" id="nav-dashboard"><span class="icon">📊</span>概览</button>
+  <button onclick="showPage('purchase')" id="nav-purchase"><span class="icon">➕</span>进货</button>
+  <button onclick="showPage('sale')" id="nav-sale"><span class="icon">💰</span>卖货</button>
+  <button onclick="showPage('basket')" id="nav-basket"><span class="icon">🧺</span>筐子</button>
+  <button onclick="showPage('profile')" id="nav-profile"><span class="icon">👤</span>我的</button>
+</div>
+
+<script>
+const STORAGE_KEY = 'veggie_v4';
+const PASS_KEY = 'veggie_pass';
+let data = {
+  products: [],
+  purchases: [],
+  sales: [],
+  members: [],
+  prices: [],
+  basketRecords: []
+};
+let currentOrder = [];
+let purchaseDate = new Date().toISOString().slice(0,10);
+let saleDate = purchaseDate;
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+  catch(e) { alert('保存失败！请导出数据备份。'); }
+}
+function load() {
+  let raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { data = JSON.parse(raw); } catch(e) {}
+  }
+  ['products','purchases','sales','members','prices','basketRecords'].forEach(k => {
+    if (!data[k]) data[k] = [];
+  });
+  if (data.products.length === 0) {
+    data.products.push(
+      {id:'p1', name:'小南瓜', spec:'', unit:'斤'},
+      {id:'p2', name:'黄瓜', spec:'', unit:'斤'},
+      {id:'p3', name:'茄子', spec:'', unit:'斤'}
+    );
+    data.members.push(
+      {id:'m1', name:'会员A', phone:'', borrow:0, owe:0},
+      {id:'m2', name:'会员B', phone:'', borrow:0, owe:0}
+    );
+    data.prices.push(
+      {productId:'p1', customerType:'retail', price:2},
+      {productId:'p1', customerType:'member', price:1.5},
+      {productId:'p2', customerType:'retail', price:2},
+      {productId:'p2', customerType:'member', price:1.5},
+      {productId:'p3', customerType:'retail', price:2.5},
+      {productId:'p3', customerType:'member', price:2}
+    );
+    save();
+  }
+}
+load();
+
+(function(){
+  if (localStorage.getItem(PASS_KEY) === '1') {
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('bottomNav').style.display = 'flex';
+  }
+})();
+function checkLogin() {
+  if (document.getElementById('loginPassword').value === '123456') {
+    localStorage.setItem(PASS_KEY, '1');
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('bottomNav').style.display = 'flex';
+  } else { alert('密码错误'); }
+}
+
+function getProduct(id) { return data.products.find(p => p.id === id); }
+function getMember(id) { return data.members.find(m => m.id === id); }
+function getStock(pid) {
+  let inQty = data.purchases.filter(p => p.productId === pid).reduce((s,p) => s + p.qty, 0);
+  let outQty = data.sales.filter(s => s.productId === pid).reduce((s,s2) => s + s2.qty, 0);
+  return inQty - outQty;
+}
+function getDefaultPrice(pid, type) {
+  let pr = data.prices.find(p => p.productId === pid && p.customerType === type);
+  return pr ? pr.price : 0;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).substr(2,6); }
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-'+name).classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  else if (name === 'purchase') renderPurchase();
+  else if (name === 'sale') renderSale();
+  else if (name === 'basket') renderBasket();
+  else if (name === 'profile') renderProfile();
+}
+
+// 检测是否独立运行（已添加到主屏幕）
+function isStandalone() {
+  return (window.matchMedia('(display-mode: standalone)').matches) || (navigator.standalone) || false;
+}
+function hideGuide() {
+  let guide = document.getElementById('installGuide');
+  if (guide) guide.style.display = 'none';
+}
+
+// ------------- 概览（新增安装指引） -------------
+function renderDashboard() {
+  let today = new Date().toISOString().slice(0,10);
+  let saleTotal = data.sales.filter(s=>s.date===today).reduce((s,v)=>s+v.total,0);
+  let purchaseTotal = data.purchases.filter(p=>p.date===today).reduce((s,v)=>s+v.total,0);
+  let profit = saleTotal - purchaseTotal;
+  let lowStock = data.products.filter(p => getStock(p.id) < 10).length;
+  let unreturnedTotal = data.members.reduce((s,m) => s + m.borrow + m.owe, 0);
+  let hasUnreturned = unreturnedTotal > 0;
+
+  let html = '';
+  
+  // 如果没添加到桌面，显示指引
+  if (!isStandalone()) {
+    html += `<div class="guide-box" id="installGuide">
+      <strong>📌 建议添加到手机桌面，数据更安全</strong><br>
+      <span style="font-size:13px;">添加到桌面后打开就像 App，不会丢数据。</span>
+      <div style="margin-top:8px;">
+        <strong>📱 安卓（Chrome/自带浏览器）</strong><br>点右上角 ⋮ 或 ≡ → <strong>“添加到主屏幕”</strong><br>
+        <strong>🍎 苹果（Safari 浏览器）</strong><br>点底部中间的 <strong>分享按钮 ↑</strong> → <strong>“添加到主屏幕”</strong>
+      </div>
+      <button onclick="hideGuide()">知道了</button>
+    </div>`;
+  }
+
+  html += `<div class="stat-grid">
+    <div class="stat-item"><span class="num">¥${saleTotal.toFixed(0)}</span><span class="label">今日销售额</span></div>
+    <div class="stat-item"><span class="num">¥${purchaseTotal.toFixed(0)}</span><span class="label">今日进货成本</span></div>
+    <div class="stat-item"><span class="num" style="color:${profit>=0?'#16a34a':'#dc2626'}">¥${profit.toFixed(0)}</span><span class="label">今日净利润</span></div>
+    <div class="stat-item"><span class="num">${lowStock}</span><span class="label">低库存预警</span></div>
+  </div>
+  <div class="card">
+    <h3>📦 实时库存</h3>
+    ${data.products.length===0 ? '<p>暂无商品</p>' : data.products.map(p => {
+      let stock = getStock(p.id);
+      return `<div class="list-item"><span>${p.name} ${stock} ${p.unit}</span> ${stock < 10 ? '<span style="color:#dc2626;">⚠️</span>' : ''}</div>`;
+    }).join('')}
+  </div>`;
+
+  if (hasUnreturned) {
+    html += `<div class="card danger-card">
+      <h3>🔴 筐子未还警告</h3>
+      <div class="alert-box"><div class="big-num">${unreturnedTotal} 个</div><div>筐子未归还</div></div>
+      ${data.members.filter(m=>m.borrow>0||m.owe>0).map(m => `<div class="list-item"><span><b>${m.name}</b></span><span style="color:#b91c1c;">借出${m.borrow} 欠${m.owe}</span></div>`).join('')}
+    </div>`;
+  } else {
+    html += `<div class="card"><h3>🧺 筐子状态</h3><p>✅ 所有筐子已还清</p></div>`;
+  }
+  document.getElementById('page-dashboard').innerHTML = html;
+}
+
+// ------------- 进货 -------------
+function renderPurchase() {
+  let html = `<div class="card">
+    <h3>📥 进货</h3>
+    <div class="inline-row">
+      <select id="purchaseProduct">${data.products.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select>
+      <button onclick="quickAddProduct()" style="width:auto; padding:12px;">＋</button>
+    </div>
+    <input id="purchaseQty" type="number" placeholder="数量（斤）" step="0.1" oninput="autoCalcUnitPrice()">
+    <input id="purchasePrice" type="number" placeholder="单价 (元/斤)" step="0.01" oninput="document.getElementById('purchaseTotal').value=''">
+    <input id="purchaseTotal" type="number" placeholder="或输入总价 (自动算单价)" step="0.01" oninput="autoCalcUnitPrice()">
+    <button onclick="addPurchase()">记录进货</button>
+  </div>
+  <div class="card">
+    <h3>📜 进货历史</h3>
+    <input type="date" id="purchaseDateFilter" value="${purchaseDate}" onchange="purchaseDate=this.value;renderPurchase()">
+    ${(()=>{
+      let list = data.purchases.filter(p => p.date === purchaseDate).sort((a,b)=>b.id.localeCompare(a.id));
+      if (list.length === 0) return '<p>暂无记录</p>';
+      return `<table><tr><th>商品</th><th>数量</th><th>单价</th><th>总额</th><th></th></tr>`+
+        list.map(p => {
+          let prod = getProduct(p.productId);
+          return `<tr><td>${prod?prod.name:'?'}</td><td>${p.qty}</td><td>${p.price}</td><td>${p.total.toFixed(2)}</td>
+            <td><button class="small" onclick="editPurchase('${p.id}')">改</button><button class="small danger" onclick="deletePurchase('${p.id}')">删</button></td></tr>`;
+        }).join('')+'</table>';
+    })()}
+  </div>`;
+  document.getElementById('page-purchase').innerHTML = html;
+}
+function autoCalcUnitPrice() {
+  let qty = parseFloat(document.getElementById('purchaseQty').value);
+  let total = parseFloat(document.getElementById('purchaseTotal').value);
+  if (!isNaN(qty) && !isNaN(total) && qty > 0) {
+    document.getElementById('purchasePrice').value = (total / qty).toFixed(2);
+  }
+}
+function quickAddProduct() {
+  let name = prompt('商品名称'); if (!name) return;
+  let unit = prompt('单位', '斤');
+  let spec = prompt('规格（可留空）', '');
+  data.products.push({ id: uid(), name, spec, unit });
+  save();
+  renderPurchase();
+}
+function addPurchase() {
+  let prodId = document.getElementById('purchaseProduct').value;
+  let qty = parseFloat(document.getElementById('purchaseQty').value);
+  let price = parseFloat(document.getElementById('purchasePrice').value);
+  if (!prodId || isNaN(qty) || isNaN(price)) return alert('请完整填写数量和单价（或总价）');
+  if (qty <= 0 || price <= 0) return alert('数量/单价必须大于0');
+  data.purchases.push({ id:uid(), productId:prodId, qty, price, total:qty*price, date: purchaseDate });
+  save();
+  renderPurchase();
+}
+function editPurchase(id) {
+  let r = data.purchases.find(p=>p.id===id); if(!r) return;
+  let q = prompt('修改数量', r.qty); if(q===null) return;
+  let p = prompt('修改单价', r.price); if(p===null) return;
+  r.qty = parseFloat(q); r.price = parseFloat(p); r.total = r.qty * r.price;
+  save(); renderPurchase();
+}
+function deletePurchase(id) {
+  if (!confirm('确定删除？')) return;
+  data.purchases = data.purchases.filter(p => p.id !== id);
+  save(); renderPurchase();
+}
+
+// ------------- 卖货 -------------
+function renderSale() {
+  let html = `<div class="card">
+    <h3>💰 卖货</h3>
+    <select id="saleCustomer" onchange="if(currentOrder.length&&!confirm('切换客户将清空订单？')){return}else{currentOrder=[];renderSale();}">
+      <option value="retail">🚶 散客</option>
+      ${data.members.map(m => `<option value="member_${m.id}">👤 ${m.name}</option>`).join('')}
+    </select>
+  </div>
+
+  <div class="card">
+    <h3>🧾 当前订单</h3>
+    <div id="currentOrderList">${renderCurrentOrder()}</div>
+    <div class="order-total">总计：¥${currentOrder.reduce((s,i)=>s+(i.qty*i.price),0).toFixed(2)}</div>
+    <div style="background:#f8fafc; padding:12px; border-radius:12px;">
+      <select id="orderProduct">${data.products.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select>
+      <div class="row">
+        <input id="orderQty" type="number" placeholder="数量" step="0.1">
+        <input id="orderPrice" type="number" placeholder="单价" step="0.01">
+      </div>
+      <button onclick="addItemToOrder()">➕ 加入订单</button>
+    </div>
+    <button onclick="finishOrder()" ${currentOrder.length===0?'disabled':''} style="margin-top:10px;">✅ 完成销售</button>
+  </div>
+
+  <div class="card">
+    <h3>📜 销售历史</h3>
+    <input type="date" id="saleDateFilter" value="${saleDate}" onchange="saleDate=this.value;renderSale()">
+    ${(()=>{
+      let list = data.sales.filter(s => s.date === saleDate).sort((a,b)=>b.id.localeCompare(a.id));
+      if (list.length === 0) return '<p>暂无记录</p>';
+      return `<table><tr><th>商品</th><th>客户</th><th>数量</th><th>单价</th><th>总额</th><th></th></tr>`+
+        list.map(s => {
+          let prod = getProduct(s.productId);
+          let cust = s.customerType==='member' ? (getMember(s.memberId)?.name||'会员') : '散客';
+          return `<tr><td>${prod?prod.name:'?'}</td><td>${cust}</td><td>${s.qty}</td><td>${s.price}</td><td>${s.total.toFixed(2)}</td>
+            <td><button class="small" onclick="editSale('${s.id}')">改</button><button class="small danger" onclick="deleteSale('${s.id}')">删</button></td></tr>`;
+        }).join('')+'</table>';
+    })()}
+  </div>`;
+  document.getElementById('page-sale').innerHTML = html;
+}
+
+function renderCurrentOrder() {
+  if (currentOrder.length === 0) return '<p style="color:var(--text-secondary);">尚未添加商品</p>';
+  return currentOrder.map((item, idx) => {
+    let prod = getProduct(item.productId);
+    return `<div class="list-item">
+      <span><b>${prod?prod.name:'?'}</b> ${item.qty}斤 × ¥${item.price}</span>
+      <span>¥${(item.qty*item.price).toFixed(2)}
+        <button class="small" onclick="editOrderItem(${idx})">改</button>
+        <button class="small danger" onclick="removeOrderItem(${idx})">删</button>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function addItemToOrder() {
+  let prodId = document.getElementById('orderProduct').value;
+  let custVal = document.getElementById('saleCustomer').value;
+  let custType = custVal.startsWith('member_') ? 'member' : 'retail';
+  let qty = parseFloat(document.getElementById('orderQty').value);
+  let price = parseFloat(document.getElementById('orderPrice').value);
+  if (isNaN(qty) || isNaN(price)) return alert('请填写数量和单价');
+  let currentStock = getStock(prodId);
+  let inOrder = currentOrder.filter(i => i.productId === prodId).reduce((s,i) => s + i.qty, 0);
+  if (currentStock - inOrder < qty) return alert(`库存不足！当前库存${currentStock}`);
+  currentOrder.push({ productId: prodId, qty, price });
+  renderSale();
+}
+function editOrderItem(idx) {
+  let item = currentOrder[idx];
+  let q = prompt('修改数量', item.qty); if(q===null) return;
+  let p = prompt('修改单价', item.price); if(p===null) return;
+  q = parseFloat(q); p = parseFloat(p);
+  if (isNaN(q)||q<=0||isNaN(p)||p<=0) return;
+  let stock = getStock(item.productId);
+  let others = currentOrder.filter((_,i)=> i!==idx && currentOrder[i].productId===item.productId).reduce((s,i)=>s+i.qty,0);
+  if (stock - others < q) return alert('库存不足');
+  item.qty = q; item.price = p;
+  renderSale();
+}
+function removeOrderItem(idx) { currentOrder.splice(idx,1); renderSale(); }
+function finishOrder() {
+  if (currentOrder.length === 0) return;
+  let custVal = document.getElementById('saleCustomer').value;
+  let custType, memberId;
+  if (custVal.startsWith('member_')) { custType='member'; memberId=custVal.replace('member_',''); }
+  else { custType='retail'; memberId=''; }
+  for (let item of currentOrder) {
+    let need = currentOrder.filter(i=>i.productId===item.productId).reduce((s,i)=>s+i.qty,0);
+    if (getStock(item.productId) < need) {
+      let prod = getProduct(item.productId);
+      return alert(`"${prod.name}"库存不足，需要${need}斤，只有${getStock(item.productId)}斤`);
+    }
+  }
+  let orderId = uid();
+  let total = 0;
+  for (let item of currentOrder) {
+    let t = item.qty * item.price;
+    total += t;
+    data.sales.push({ id:uid(), orderId, productId:item.productId, qty:item.qty, price:item.price, total:t, customerType:custType, memberId, date:saleDate });
+  }
+  save();
+  alert(`销售完成！总额 ¥${total.toFixed(2)}`);
+  currentOrder = [];
+  renderSale();
+}
+function editSale(id) {
+  let s = data.sales.find(x => x.id === id);
+  if (!s) return;
+  let newQty = prompt('修改数量（斤）', s.qty);
+  if (newQty === null) return;
+  newQty = parseFloat(newQty);
+  if (isNaN(newQty) || newQty <= 0) return;
+  let newPrice = prompt('修改单价', s.price);
+  if (newPrice === null) return;
+  newPrice = parseFloat(newPrice);
+  if (isNaN(newPrice) || newPrice <= 0) return;
+  let available = getStock(s.productId) + s.qty;
+  if (available < newQty) return alert('库存不足！当前可用库存 ' + available + ' 斤');
+  s.qty = newQty;
+  s.price = newPrice;
+  s.total = s.qty * s.price;
+  save();
+  renderSale();
+}
+function deleteSale(id) {
+  if (!confirm('删除此销售记录？库存会恢复。')) return;
+  data.sales = data.sales.filter(s => s.id !== id);
+  save();
+  renderSale();
+}
+
+// ------------- 筐子 -------------
+function renderBasket() {
+  let unreturnedTotal = data.members.reduce((s,m)=>s+m.borrow+m.owe,0);
+  let hasUnreturned = unreturnedTotal > 0;
+  let html = `<div class="card">
+    <h3>🧺 筐子借还</h3>
+    <select id="basketMember">${data.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select>
+    <input id="basketQty" type="number" value="1" placeholder="数量">
+    <input id="basketDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+    <div class="row">
+      <button onclick="doBasket('borrow')">📤 借出</button>
+      <button onclick="doBasket('return')">📥 归还</button>
+    </div>
+  </div>`;
+  if (hasUnreturned) {
+    html += `<div class="card danger-card">
+      <h3>🔴 当前欠框未还</h3>
+      <div class="alert-box"><div class="big-num">${unreturnedTotal} 个</div><div>筐子未归还</div></div>
+      ${data.members.filter(m=>m.borrow>0||m.owe>0).map(m => `<div class="list-item"><span><b>${m.name}</b></span><span style="color:#b91c1c;">未还${m.borrow} 欠${m.owe}</span></div>`).join('')}
+    </div>`;
+  } else {
+    html += `<div class="card"><h3>📋 当前欠筐</h3><p>✅ 全部已还清</p></div>`;
+  }
+  html += `<div class="card"><h3>📜 最近流水</h3>`+ 
+    (data.basketRecords.length===0 ? '<p>暂无记录</p>' : 
+      `<table><tr><th>日期</th><th>会员</th><th>类型</th><th>数量</th></tr>`+
+      [...data.basketRecords].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,20).map(r => 
+        `<tr><td>${r.date}</td><td>${getMember(r.memberId)?.name||'?'}</td><td>${r.type==='borrow'?'借出':'归还'}</td><td>${r.qty}</td></tr>`
+      ).join('')+'</table>')+
+  `</div>`;
+  document.getElementById('page-basket').innerHTML = html;
+}
+function doBasket(type) {
+  let memberId = document.getElementById('basketMember').value;
+  let m = getMember(memberId); if (!m) return;
+  let qty = parseInt(document.getElementById('basketQty').value) || 1;
+  let date = document.getElementById('basketDate').value || new Date().toISOString().slice(0,10);
+  if (type === 'borrow') m.borrow += qty;
+  else {
+    if (m.borrow < qty) return alert('归还数量超过未还数量');
+    m.borrow -= qty;
+  }
+  data.basketRecords.push({ id:uid(), memberId, type, qty, date });
+  save(); renderBasket();
+}
+
+// ------------- 我的（备份恢复） -------------
+function renderProfile() {
+  let html = `<div class="card"><h3>👥 会员管理</h3>
+    ${data.members.length===0 ? '<p>暂无</p>' : data.members.map(m => 
+      `<div class="list-item"><span>${m.name} ${m.phone||''}</span><span>借${m.borrow}欠${m.owe}
+        <button class="small" onclick="memberBorrow('${m.id}')">借</button>
+        <button class="small" onclick="memberReturn('${m.id}')">还</button>
+        <button class="small" onclick="memberOwe('${m.id}')">欠</button>
+        <button class="small danger" onclick="deleteMember('${m.id}')">删</button></span></div>`).join('')}
+    <button onclick="addMember()">➕ 添加会员</button></div>
+  <div class="card"><h3>⚙️ 售价预设</h3>
+    ${data.products.map(p => {
+      let r=getDefaultPrice(p.id,'retail'),m=getDefaultPrice(p.id,'member');
+      return `<div class="list-item"><span>${p.name}</span><span>散客<input id="rp_${p.id}" type="number" value="${r}" style="width:70px;padding:6px;"> 会员<input id="mp_${p.id}" type="number" value="${m}" style="width:70px;padding:6px;"></span></div>`;
+    }).join('')}
+    <button onclick="savePrices()">保存售价</button></div>
+  <div class="card"><h3>📊 导出报表</h3>
+    <button onclick="exportCSV('purchases')">进货记录 (CSV)</button>
+    <button onclick="exportCSV('sales')">销售记录 (CSV)</button>
+    <button onclick="exportCSV('basket')">筐子流水 (CSV)</button></div>
+  <div class="card">
+    <h3>💾 数据安全</h3>
+    <div class="row">
+      <button onclick="backupData()">📤 备份数据</button>
+      <button onclick="document.getElementById('restoreFileInput').click()">📥 恢复数据</button>
+    </div>
+    <input type="file" id="restoreFileInput" accept=".json" style="display:none;" onchange="restoreData(event)">
+    <p style="font-size:12px;color:var(--text-secondary);margin-top:8px;">备份文件保存为 .json，恢复时选中该文件。</p>
+  </div>
+  <div class="card"><button class="danger" onclick="resetData()">⚠️ 清空所有数据</button></div>`;
+  document.getElementById('page-profile').innerHTML = html;
+}
+
+function backupData() {
+  let jsonStr = JSON.stringify(data, null, 2);
+  let blob = new Blob([jsonStr], {type: 'application/json'});
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  a.href = url;
+  a.download = `进销存备份_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function restoreData(event) {
+  let file = event.target.files[0];
+  if (!file) return;
+  let reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      let backup = JSON.parse(e.target.result);
+      if (!backup.products || !backup.purchases || !backup.sales) {
+        return alert('备份文件格式不对！');
+      }
+      if (confirm('恢复将覆盖当前所有数据，确定吗？')) {
+        data = backup;
+        save();
+        alert('数据已恢复，请刷新页面。');
+        location.reload();
+      }
+    } catch(err) {
+      alert('文件解析失败，请选择正确的备份文件。');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function addMember(){
+  let n=prompt('姓名');if(!n)return;
+  data.members.push({id:uid(),name:n,phone:prompt('电话')||'',borrow:0,owe:0}); save(); renderProfile();
+}
+function deleteMember(id){
+  if(!confirm('删除？'))return; data.members=data.members.filter(m=>m.id!==id); save(); renderProfile();
+}
+function memberBorrow(id){let m=getMember(id);if(m){m.borrow++;data.basketRecords.push({id:uid(),memberId:id,type:'borrow',qty:1,date:new Date().toISOString().slice(0,10)});save();renderProfile();}}
+function memberReturn(id){let m=getMember(id);if(m&&m.borrow>0){m.borrow--;data.basketRecords.push({id:uid(),memberId:id,type:'return',qty:1,date:new Date().toISOString().slice(0,10)});save();renderProfile();}}
+function memberOwe(id){let m=getMember(id);if(m){m.owe++;save();renderProfile();}}
+function savePrices(){
+  data.products.forEach(p=>{
+    let rp=parseFloat(document.getElementById('rp_'+p.id)?.value);
+    let mp=parseFloat(document.getElementById('mp_'+p.id)?.value);
+    if(!isNaN(rp)){let e=data.prices.find(x=>x.productId===p.id&&x.customerType==='retail'); if(e)e.price=rp; else data.prices.push({productId:p.id,customerType:'retail',price:rp});}
+    if(!isNaN(mp)){let e=data.prices.find(x=>x.productId===p.id&&x.customerType==='member'); if(e)e.price=mp; else data.prices.push({productId:p.id,customerType:'member',price:mp});}
+  }); save(); alert('已保存'); renderProfile();
+}
+function exportCSV(type){
+  let rows=[];
+  if(type==='purchases'){rows.push('日期,商品ID,数量,单价,总额'); data.purchases.forEach(p=>rows.push([p.date,p.productId,p.qty,p.price,p.total].join(',')));}
+  else if(type==='sales'){rows.push('日期,商品ID,数量,单价,总额,客户类型,会员ID'); data.sales.forEach(s=>rows.push([s.date,s.productId,s.qty,s.price,s.total,s.customerType,s.memberId].join(',')));}
+  else{rows.push('日期,会员ID,类型,数量'); data.basketRecords.forEach(r=>rows.push([r.date,r.memberId,r.type,r.qty].join(',')));}
+  let blob=new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv'});
+  let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${type}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+function resetData(){if(confirm('清空所有数据？')){localStorage.removeItem(STORAGE_KEY);location.reload();}}
+
+showPage('dashboard');
+</script>
+</body>
+</html>
